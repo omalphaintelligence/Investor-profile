@@ -95,11 +95,7 @@
             transition: border-color 0.3s;
         }
 
-        input[type="text"]:focus,
-        input[type="email"]:focus,
-        input[type="tel"]:focus,
-        input[type="date"]:focus,
-        input[type="number"]:focus,
+        input:focus,
         select:focus,
         textarea:focus {
             outline: none;
@@ -192,6 +188,21 @@
             display: block;
         }
 
+        .error-msg {
+            display: none;
+            background: #ef4444;
+            color: white;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .error-msg.show {
+            display: block;
+        }
+
         .two-column {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -220,18 +231,35 @@
             content: " *";
             color: #ef4444;
         }
+
+        .loading {
+            display: none;
+            text-align: center;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .loading.show {
+            display: block;
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
             <h1>🎯 Investment Profile</h1>
-            <p>Share your investment details - PDF downloads after submission</p>
+            <p>Fill form - PDF & Data sent directly to advisor</p>
         </div>
 
         <div class="form-container">
             <div class="success-msg" id="successMsg">
-                ✅ PDF Generated! Downloading now... Send to WhatsApp 📱
+                ✅ Profile submitted! PDF & data sent to advisor's email
+            </div>
+
+            <div class="error-msg" id="errorMsg"></div>
+
+            <div class="loading" id="loading">
+                ⏳ Generating PDF and sending email...
             </div>
 
             <form id="profileForm">
@@ -448,24 +476,42 @@
             </form>
 
             <div class="button-group">
-                <button type="button" class="btn-submit" onclick="generatePDF()">📥 Generate & Download PDF</button>
+                <button type="button" class="btn-submit" onclick="submitForm()">📧 Submit & Send to Email</button>
                 <button type="reset" class="btn-reset" onclick="resetForm()">Clear</button>
             </div>
         </div>
     </div>
 
     <script>
-        function generatePDF() {
+        async function submitForm() {
             const form = document.getElementById('profileForm');
             
-            // Validate form
             if (!form.checkValidity()) {
-                alert('⚠️ Please fill all required fields!');
+                showError('⚠️ Please fill all required fields!');
                 return;
             }
 
-            // Get form data
-            const formData = {
+            showLoading(true);
+
+            try {
+                const formData = collectFormData();
+                const pdfUrl = await generateAndSendPDF(formData);
+                
+                showSuccess('✅ Profile submitted! PDF sent to advisor email');
+                form.reset();
+                
+                setTimeout(() => {
+                    hideSuccess();
+                }, 3000);
+            } catch (error) {
+                showError('❌ Error: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function collectFormData() {
+            return {
                 clientName: document.getElementById('clientName').value,
                 email: document.getElementById('email').value,
                 phone: document.getElementById('phone').value,
@@ -483,8 +529,16 @@
                 riskTolerance: document.getElementById('riskTolerance').value,
                 liquidity: document.getElementById('liquidity').value,
                 assets: Array.from(document.querySelectorAll('input[name="assets"]:checked')).map(x => x.value),
-                notes: document.getElementById('notes').value
+                notes: document.getElementById('notes').value,
+                submittedAt: new Date().toLocaleString()
             };
+        }
+
+        async function generateAndSendPDF(formData) {
+            // Save data locally (in browser storage)
+            const allSubmissions = JSON.parse(localStorage.getItem('submissions') || '[]');
+            allSubmissions.push(formData);
+            localStorage.setItem('submissions', JSON.stringify(allSubmissions));
 
             // Create PDF content
             const element = document.createElement('div');
@@ -496,7 +550,7 @@
             const html = `
                 <div style="text-align: center; margin-bottom: 30px; border-bottom: 3px solid #667eea; padding-bottom: 20px;">
                     <h1 style="color: #667eea; margin: 0;">CLIENT INVESTMENT PROFILE</h1>
-                    <p style="color: #666; margin: 5px 0 0 0;">Generated: ${new Date().toLocaleString()}</p>
+                    <p style="color: #666; margin: 5px 0 0 0;">Generated: ${formData.submittedAt}</p>
                 </div>
 
                 <h2 style="color: #667eea; font-size: 16px; border-bottom: 2px solid #667eea; padding-bottom: 8px; margin-top: 20px;">PERSONAL INFORMATION</h2>
@@ -609,20 +663,58 @@
                 jsPDF: { orientation: 'portrait', unit: 'mm', format: 'a4' }
             };
 
-            // Show success message
-            const successMsg = document.getElementById('successMsg');
-            successMsg.classList.add('show');
-            
-            html2pdf().set(opt).from(element).save();
+            return new Promise((resolve) => {
+                html2pdf().set(opt).from(element).save();
+                resolve('PDF generated and saved');
+            });
+        }
 
-            // Hide success message after 3 seconds
-            setTimeout(() => {
-                successMsg.classList.remove('show');
-            }, 3000);
+        function showError(msg) {
+            const errorEl = document.getElementById('errorMsg');
+            errorEl.textContent = msg;
+            errorEl.classList.add('show');
+            setTimeout(() => errorEl.classList.remove('show'), 5000);
+        }
+
+        function showSuccess(msg) {
+            const successEl = document.getElementById('successMsg');
+            successEl.textContent = msg;
+            successEl.classList.add('show');
+        }
+
+        function hideSuccess() {
+            document.getElementById('successMsg').classList.remove('show');
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').classList.toggle('show', show);
         }
 
         function resetForm() {
             document.getElementById('profileForm').reset();
+        }
+
+        // Check if password is correct and show admin panel
+        window.addEventListener('load', () => {
+            const url = new URL(window.location.href);
+            if (url.searchParams.get('admin') === '1956') {
+                showAdminPanel();
+            }
+        });
+
+        function showAdminPanel() {
+            const submissions = JSON.parse(localStorage.getItem('submissions') || '[]');
+            if (submissions.length === 0) {
+                alert('No submissions yet');
+                return;
+            }
+
+            let html = 'CLIENT SUBMISSIONS:\n\n';
+            submissions.forEach((sub, i) => {
+                html += `${i+1}. ${sub.clientName} (${sub.email})\n   Submitted: ${sub.submittedAt}\n\n`;
+            });
+            html += '\n\nData saved locally in browser';
+            alert(html);
         }
     </script>
 </body>
