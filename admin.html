@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Portal - Investment Profiles</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .login-box {
+            background: white;
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        .login-box h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .login-box p {
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .input-group input {
+            width: 100%;
+            max-width: 300px;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn-login {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 40px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+
+        .btn-login:hover {
+            transform: translateY(-2px);
+        }
+
+        .error {
+            color: #ef4444;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        /* Admin Panel Styles */
+        .admin-panel {
+            display: none;
+        }
+
+        .admin-header {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .admin-header h1 {
+            color: #667eea;
+            font-size: 24px;
+        }
+
+        .btn-logout {
+            background: #ef4444;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .btn-logout:hover {
+            background: #dc2626;
+        }
+
+        .submissions-container {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        .submissions-header {
+            background: #667eea;
+            color: white;
+            padding: 20px;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .submissions-list {
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+
+        .submission-item {
+            padding: 20px;
+            border-bottom: 1px solid #eee;
+            transition: background 0.3s;
+        }
+
+        .submission-item:hover {
+            background: #f9fafb;
+        }
+
+        .submission-item:last-child {
+            border-bottom: none;
+        }
+
+        .submission-name {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .submission-details {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .submission-time {
+            color: #999;
+            font-size: 12px;
+        }
+
+        .no-submissions {
+            text-align: center;
+            padding: 40px 20px;
+            color: #999;
+        }
+
+        .no-submissions p {
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        @media (max-width: 600px) {
+            .admin-header {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .admin-header h1 {
+                font-size: 20px;
+            }
+
+            .btn-logout {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Login Section -->
+        <div id="loginSection" class="login-box">
+            <h1>🔐 Admin Portal</h1>
+            <p>Investment Profile Submissions</p>
+            
+            <div class="input-group">
+                <label for="password">Enter Password:</label>
+                <input type="password" id="password" placeholder="1234" onkeypress="if(event.key==='Enter') login()">
+            </div>
+
+            <button class="btn-login" onclick="login()">Login</button>
+            
+            <div class="error" id="errorMsg"></div>
+        </div>
+
+        <!-- Admin Panel -->
+        <div id="adminPanel" class="admin-panel">
+            <div class="admin-header">
+                <h1>📊 Client Submissions</h1>
+                <button class="btn-logout" onclick="logout()">Logout</button>
+            </div>
+
+            <div class="submissions-container">
+                <div class="submissions-header" id="submissionCount">
+                    Loading submissions...
+                </div>
+                <div class="submissions-list" id="submissionsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CORRECT_PASSWORD = '1234';
+
+        function login() {
+            const password = document.getElementById('password').value;
+            const errorMsg = document.getElementById('errorMsg');
+
+            if (password === CORRECT_PASSWORD) {
+                document.getElementById('loginSection').style.display = 'none';
+                document.getElementById('adminPanel').style.display = 'block';
+                loadSubmissions();
+            } else {
+                errorMsg.textContent = '❌ Invalid password! Try again.';
+                errorMsg.classList.add('show');
+                setTimeout(() => errorMsg.classList.remove('show'), 3000);
+            }
+        }
+
+        function logout() {
+            document.getElementById('loginSection').style.display = 'block';
+            document.getElementById('adminPanel').style.display = 'none';
+            document.getElementById('password').value = '';
+            document.getElementById('submissionsList').innerHTML = '';
+        }
+
+        function loadSubmissions() {
+            const submissions = JSON.parse(localStorage.getItem('submissions') || '[]');
+            const submissionsList = document.getElementById('submissionsList');
+            const submissionCount = document.getElementById('submissionCount');
+
+            if (submissions.length === 0) {
+                submissionsList.innerHTML = '<div class="no-submissions"><p>📭 No submissions yet</p><p>Clients will appear here when they fill the form</p></div>';
+                submissionCount.textContent = 'Total Submissions: 0';
+                return;
+            }
+
+            submissionCount.textContent = `✅ Total Submissions: ${submissions.length}`;
+
+            submissionsList.innerHTML = submissions.map((sub, index) => `
+                <div class="submission-item">
+                    <div class="submission-name">${index + 1}. ${sub.clientName}</div>
+                    <div class="submission-details">
+                        📧 Email: ${sub.email}<br>
+                        📱 Phone: ${sub.phone}<br>
+                        💰 Investment: ${sub.investmentAmount}<br>
+                        🎯 Goal: ${sub.goal}<br>
+                        ⚠️ Risk: ${sub.riskTolerance}
+                    </div>
+                    <div class="submission-time">Submitted: ${sub.submittedAt || 'N/A'}</div>
+                </div>
+            `).join('');
+        }
+
+        // Check if already logged in (for page refresh)
+        window.addEventListener('load', () => {
+            const submissions = JSON.parse(localStorage.getItem('submissions') || '[]');
+            if (submissions.length > 0) {
+                // Data exists, but don't auto-login - require password
+            }
+        });
+    </script>
+</body>
+</html>
